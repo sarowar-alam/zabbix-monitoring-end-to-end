@@ -134,6 +134,7 @@ apt-get install -y -q \
   zabbix-server-pgsql \
   zabbix-frontend-php \
   php-pgsql \
+  php-cli \
   zabbix-nginx-conf \
   zabbix-sql-scripts \
   zabbix-agent \

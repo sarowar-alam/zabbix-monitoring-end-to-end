@@ -248,11 +248,13 @@ wget https://repo.zabbix.com/zabbix/7.0/ubuntu/pool/main/z/zabbix-release/zabbix
 dpkg -i zabbix-release_latest_7.0+ubuntu24.04_all.deb
 apt-get update -y
 
-# 5. Install Zabbix packages (php-pgsql is unversioned — installs Ubuntu's default PHP)
+# 5. Install Zabbix packages (php-pgsql is unversioned — installs Ubuntu's default PHP;
+#    php-cli is explicit so the `php` command exists for PHP-version detection below)
 apt-get install -y \
     zabbix-server-pgsql \
     zabbix-frontend-php \
     php-pgsql \
+    php-cli \
     zabbix-nginx-conf \
     zabbix-sql-scripts \
     zabbix-agent \

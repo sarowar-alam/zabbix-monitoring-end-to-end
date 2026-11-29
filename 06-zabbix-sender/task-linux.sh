@@ -77,8 +77,7 @@ send_status() {
       -p "${ZABBIX_TARGET_PORT}" \
       -s "${ZABBIX_HOSTNAME}" \
       -k "${ITEM_KEY}" \
-      -o "${status_value}" \
-      --source-address "" 2>&1 | tail -1 || true
+      -o "${status_value}" 2>&1 | tail -1 || true
   else
     echo "${LOG_PREFIX} WARNING: zabbix_sender not found — status NOT sent." >&2
   fi

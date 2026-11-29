@@ -71,6 +71,7 @@ apt-get install -y \
   zabbix-server-pgsql \
   zabbix-frontend-php \
   php-pgsql \
+  php-cli \
   zabbix-nginx-conf \
   zabbix-sql-scripts \
   zabbix-agent \
@@ -79,6 +80,8 @@ apt-get install -y \
 
 > `php-pgsql` is the unversioned meta-package — it installs whichever PHP version is
 > Ubuntu's default, avoiding a hardcoded `phpX.Y-pgsql` that breaks on other releases.
+> `php-cli` is included explicitly so the `php` command is guaranteed to exist for PHP-version
+> detection (it is not a reliable transitive dependency of the packages above).
 
 ### Step 6 — Import Database Schema
 

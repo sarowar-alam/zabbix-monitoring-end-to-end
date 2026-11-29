@@ -1,8 +1,13 @@
-# Zabbix 7.0 LTS — Linux Agent (Direct to Server)
+# Zabbix (latest LTS) — Linux Agent (Direct to Server)
 
-**Instance:** `linux-agent-direct` · t3.micro · Ubuntu 24.04 · Private subnet  
+**Instance:** `linux-agent-direct` · t3.micro · latest Ubuntu LTS · Private subnet  
 **Monitored by:** Zabbix Server directly — server polls this agent on TCP 10050 (passive mode)  
 **No proxy** — data flows: agent → server (bypasses the proxy entirely)
+
+> The install script auto-detects the latest Zabbix LTS and your Ubuntu version at install
+> time, then pins to that version. The manual steps below show Zabbix 7.0 / Ubuntu 24.04 as a
+> concrete example only; substitute the versions reported by `/etc/os-release` and
+> https://repo.zabbix.com/zabbix/ instead.
 
 > **Visual difference in Zabbix UI:** In the Hosts list, the **Proxy** column is **empty** for this host,  
 > while `linux-agent-proxy` shows `ZabbixProxy01`. This confirms the direct connection.

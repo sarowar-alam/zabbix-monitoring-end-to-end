@@ -11,11 +11,14 @@
                           Prompts: type DELETE to confirm.
 
     Instances provisioned:
-      zabbix-server      (t3.medium, Ubuntu 24.04, PUBLIC subnet, EIP attached)
-      zabbix-proxy       (t3.small,  Ubuntu 24.04, private subnet)
-      linux-agent-proxy  (t3.micro,  Ubuntu 24.04, private subnet)  -- reports via proxy
-      linux-agent-direct (t3.micro,  Ubuntu 24.04, private subnet)  -- reports direct to server
+      zabbix-server      (t3.medium, latest Ubuntu LTS, PUBLIC subnet, EIP attached)
+      zabbix-proxy       (t3.small,  latest Ubuntu LTS, private subnet)
+      linux-agent-proxy  (t3.micro,  latest Ubuntu LTS, private subnet)  -- reports via proxy
+      linux-agent-direct (t3.micro,  latest Ubuntu LTS, private subnet)  -- reports direct to server
       windows-agent-01   (t3.medium, Windows Server 2022, private subnet)
+
+    Ubuntu AMI is re-resolved on every run to the latest LTS release (e.g. 24.04, 26.04, ...)
+    via the AWS SSM public parameter store — no hardcoded version, self-updating over time.
 
     SSM Agent is confirmed on ALL instances via EC2 user data (including Windows).
     Key pair: sarowar-ostad-mumbai (ap-south-1) — for emergency SSH/RDP if SSM unavailable.
@@ -89,6 +92,28 @@ function Invoke-IamAws {
     $stdout = $out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
     if ($stdout) { return ($stdout -join "`n") | ConvertFrom-Json }
     return $null
+}
+
+function Get-LatestUbuntuLtsAmi {
+    # Ubuntu LTS ships every even year in April (20.04, 22.04, 24.04, 26.04, ...). Canonical
+    # publishes no floating "latest LTS" SSM alias, so probe candidate releases newest-first.
+    param([string]$Arch = "amd64")
+    $evenYear = (Get-Date).Year - ((Get-Date).Year % 2)
+    foreach ($year in ($evenYear + 2)..($evenYear - 10)) {
+        if ($year % 2 -ne 0) { continue }
+        $release = "{0:D2}.04" -f ($year % 100)
+        $paramName = "/aws/service/canonical/ubuntu/server/$release/stable/current/$Arch/hvm/ebs-gp3/ami-id"
+        try {
+            $amiId = Invoke-AwsText ssm get-parameter --name $paramName --query "Parameter.Value"
+            if ($amiId -and $amiId -ne 'None') {
+                Info "Latest Ubuntu LTS resolved: $release ($amiId)"
+                return $amiId
+            }
+        } catch {
+            continue
+        }
+    }
+    throw "Could not resolve a latest Ubuntu LTS AMI via SSM (tried $($evenYear + 2) down to $($evenYear - 10))"
 }
 
 # ─── Display Helpers ─────────────────────────────────────────────────────────
@@ -402,23 +427,16 @@ function New-ZabbixInfra {
     }
 
     # ── 10. Fetch AMI IDs ─────────────────────────────────────────────────────
-    if ($s.Contains('ubuntu_ami') -and $s.ubuntu_ami -ne "") {
-        Info "AMIs already fetched (skipping)"
-        $uAmi = $s.ubuntu_ami
+    # Ubuntu is always re-resolved so new instances pick up newly released LTS versions;
+    # already-launched instances are unaffected (AMI only applies at launch time).
+    Step "Fetching latest AMI IDs"
+    $uAmi = Get-LatestUbuntuLtsAmi -Arch "amd64"
+    OK "Latest Ubuntu LTS AMI: $uAmi"
+
+    if ($s.Contains('windows_ami') -and $s.windows_ami -ne "") {
+        Info "Windows AMI already fetched (skipping)"
         $wAmi = $s.windows_ami
     } else {
-        Step "Fetching latest AMI IDs"
-        $uAmi = Invoke-AwsText ec2 describe-images `
-            --owners 099720109477 `
-            --filters "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*" `
-                      "Name=state,Values=available" `
-                      "Name=architecture,Values=x86_64" `
-            --query "sort_by(Images, &CreationDate)[-1].ImageId"
-        if (-not $uAmi -or $uAmi -eq 'None') {
-            throw "Ubuntu 24.04 AMI not found in $AWS_REGION — check region or filter"
-        }
-        OK "Ubuntu 24.04 AMI: $uAmi"
-
         $wAmi = Invoke-AwsText ec2 describe-images `
             --owners amazon `
             --filters "Name=name,Values=Windows_Server-2022-English-Full-Base-*" `
@@ -429,11 +447,11 @@ function New-ZabbixInfra {
             throw "Windows Server 2022 AMI not found in $AWS_REGION — check region or filter"
         }
         OK "Windows Server 2022 AMI: $wAmi"
-
-        $s.ubuntu_ami  = $uAmi
         $s.windows_ami = $wAmi
-        Save-State $s
     }
+
+    $s.ubuntu_ami = $uAmi
+    Save-State $s
 
     # ── 11. Launch EC2 Instances (skip any already launched) ─────────────────
     if (-not $s.Contains('instances') -or $null -eq $s.instances) { $s.instances = [ordered]@{} }

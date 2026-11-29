@@ -37,6 +37,8 @@ server {
         }
 
         location ~ [^/]\.php(/|$) {
+                # PHP version varies by Ubuntu release — the install script detects it at
+                # runtime and rewrites this socket path accordingly (shown here as an example).
                 fastcgi_pass    unix:/var/run/php/php8.3-fpm.sock;
                 fastcgi_split_path_info ^(.+\.php)(/.+)$;
                 fastcgi_index   index.php;

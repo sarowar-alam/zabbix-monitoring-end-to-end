@@ -1,6 +1,13 @@
 # Zabbix Monitoring End-to-End — Complete Installation Guide
 
-**Stack:** Zabbix 7.0 LTS · Ubuntu 24.04 · AWS ap-south-1 · SSM Session Manager
+**Stack:** Zabbix (latest LTS) · latest Ubuntu LTS · AWS ap-south-1 · SSM Session Manager
+
+> All install scripts auto-detect the latest Zabbix LTS and the host's Ubuntu version at
+> install time, then pin to that version (re-running a script never silently upgrades the
+> major version). The command examples below show concrete versions (Zabbix 7.0, Ubuntu
+> 24.04, PHP 8.3) for illustration — use the automated scripts in each numbered folder, or
+> substitute the versions reported by `/etc/os-release` and https://repo.zabbix.com/zabbix/
+> if following manual steps.
 
 ---
 
@@ -149,10 +156,10 @@ If you prefer manual creation, perform these steps in order:
 
    | Name | AMI | Type | Subnet | User Data |
    |------|-----|------|--------|-----------|
-   | `zabbix-server` | Ubuntu 24.04 | t3.medium | public | Linux SSM script below |
-   | `zabbix-proxy` | Ubuntu 24.04 | t3.small | private | Linux SSM script below |
-   | `linux-agent-proxy` | Ubuntu 24.04 | t3.micro | private | Linux SSM script below |
-   | `linux-agent-direct` | Ubuntu 24.04 | t3.micro | private | Linux SSM script below |
+   | `zabbix-server` | latest Ubuntu LTS | t3.medium | public | Linux SSM script below |
+   | `zabbix-proxy` | latest Ubuntu LTS | t3.small | private | Linux SSM script below |
+   | `linux-agent-proxy` | latest Ubuntu LTS | t3.micro | private | Linux SSM script below |
+   | `linux-agent-direct` | latest Ubuntu LTS | t3.micro | private | Linux SSM script below |
    | `windows-agent-01` | Windows Server 2022 | t3.medium | private | Windows SSM script below |
 
    **Linux user data** (paste in EC2 Launch → Advanced → User data):
@@ -235,23 +242,25 @@ systemctl enable postgresql && systemctl start postgresql
 sudo -u postgres psql -c "CREATE USER zabbix WITH PASSWORD 'YourSecurePassword@2025';"
 sudo -u postgres createdb -O zabbix zabbix
 
-# 4. Add Zabbix 7.0 repository
+# 4. Add Zabbix repository (example: Zabbix 7.0 / Ubuntu 24.04 — detect actual latest
+#    LTS/version via /etc/os-release and https://repo.zabbix.com/zabbix/, or use install-server.sh)
 wget https://repo.zabbix.com/zabbix/7.0/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_7.0+ubuntu24.04_all.deb
 dpkg -i zabbix-release_latest_7.0+ubuntu24.04_all.deb
 apt-get update -y
 
-# 5. Install Zabbix packages
+# 5. Install Zabbix packages (php-pgsql is unversioned — installs Ubuntu's default PHP)
 apt-get install -y \
     zabbix-server-pgsql \
     zabbix-frontend-php \
-    php8.3-pgsql \
+    php-pgsql \
     zabbix-nginx-conf \
     zabbix-sql-scripts \
     zabbix-agent \
     zabbix-sender
 
-# 6. Import schema
-zcat /usr/share/zabbix-sql-scripts/postgresql/server.sql.gz | sudo -u zabbix psql zabbix
+# 6. Import schema (path varies by Zabbix major version — resolve dynamically)
+SCHEMA_PATH=$(dpkg -L zabbix-sql-scripts | grep -m1 'postgresql/server.sql.gz')
+zcat "${SCHEMA_PATH}" | sudo -u zabbix psql zabbix
 
 # 7. Set DB password in server config
 sed -i -E "s|^[# ]*DBPassword=.*|DBPassword=YourSecurePassword@2025|" /etc/zabbix/zabbix_server.conf
@@ -262,9 +271,10 @@ sed -i -E 's|^[[:space:]]*#[[:space:]]*(listen[[:space:]]+8080;)|\t\1|' /etc/zab
 sed -i -E "s|^[[:space:]]*#[[:space:]]*(server_name[[:space:]]+).*;|\tserver_name ${PRIVATE_IP};|" /etc/zabbix/nginx.conf
 rm -f /etc/nginx/sites-enabled/default
 
-# 9. Enable and start services
-systemctl enable  zabbix-server zabbix-agent nginx php8.3-fpm
-systemctl restart zabbix-server zabbix-agent nginx php8.3-fpm
+# 9. Enable and start services (detect PHP version instead of hardcoding)
+PHP_VERSION=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+systemctl enable  zabbix-server zabbix-agent nginx "php${PHP_VERSION}-fpm"
+systemctl restart zabbix-server zabbix-agent nginx "php${PHP_VERSION}-fpm"
 
 # 10. Verify
 systemctl status zabbix-server --no-pager
@@ -317,7 +327,7 @@ sudo bash 02-zabbix-proxy/install-proxy.sh "10.0.1.x"   # replace with server pr
 sudo -s
 export DEBIAN_FRONTEND=noninteractive
 
-# 1. Update and add Zabbix repo (same as server)
+# 1. Update and add Zabbix repo (same as server — example: Zabbix 7.0 / Ubuntu 24.04)
 apt-get update -y
 wget https://repo.zabbix.com/zabbix/7.0/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_7.0+ubuntu24.04_all.deb
 dpkg -i zabbix-release_latest_7.0+ubuntu24.04_all.deb
@@ -379,6 +389,7 @@ export DEBIAN_FRONTEND=noninteractive
 PROXY_IP="10.0.2.x"   # <-- replace with proxy private IP
 
 apt-get update -y
+# Example: Zabbix 7.0 / Ubuntu 24.04 — detect the real latest LTS/version instead of hardcoding
 wget https://repo.zabbix.com/zabbix/7.0/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_7.0+ubuntu24.04_all.deb
 dpkg -i zabbix-release_latest_7.0+ubuntu24.04_all.deb && apt-get update -y
 

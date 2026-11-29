@@ -1,8 +1,13 @@
-# Zabbix 7.0 LTS — Server
+# Zabbix (latest LTS) — Server
 
-**Instance:** `zabbix-server` · t3.medium · Ubuntu 24.04 · Public subnet · EIP attached  
+**Instance:** `zabbix-server` · t3.medium · latest Ubuntu LTS · Public subnet · EIP attached  
 **Listens on:** TCP 8080 (Web UI) · TCP 10051 (proxy check-in, agent data)  
 **Database:** PostgreSQL 16 (local)
+
+> The install script auto-detects the latest Zabbix LTS and your Ubuntu version at install
+> time, then pins to that version — re-running the script never silently upgrades the major
+> version. The manual steps below show Zabbix 7.0 / Ubuntu 24.04 as a concrete example only;
+> substitute the versions reported by `/etc/os-release` and https://repo.zabbix.com/zabbix/ instead.
 
 ---
 
@@ -65,17 +70,24 @@ apt-get update -y
 apt-get install -y \
   zabbix-server-pgsql \
   zabbix-frontend-php \
-  php8.3-pgsql \
+  php-pgsql \
   zabbix-nginx-conf \
   zabbix-sql-scripts \
   zabbix-agent \
   zabbix-sender
 ```
 
+> `php-pgsql` is the unversioned meta-package — it installs whichever PHP version is
+> Ubuntu's default, avoiding a hardcoded `phpX.Y-pgsql` that breaks on other releases.
+
 ### Step 6 — Import Database Schema
 
+The schema path has changed between Zabbix major versions (e.g. 7.0 vs 8.0+), so resolve it
+dynamically instead of hardcoding it:
+
 ```bash
-zcat /usr/share/zabbix-sql-scripts/postgresql/server.sql.gz | sudo -u zabbix psql zabbix
+SCHEMA_PATH=$(dpkg -L zabbix-sql-scripts | grep -m1 'postgresql/server.sql.gz')
+zcat "${SCHEMA_PATH}" | sudo -u zabbix psql zabbix
 ```
 
 ### Step 7 — Write `/etc/zabbix/zabbix_server.conf`
@@ -225,14 +237,15 @@ mkdir -p /etc/zabbix/zabbix_agentd.d
 ### Step 10 — Enable and Start Services
 
 ```bash
-systemctl enable  zabbix-server zabbix-agent nginx php8.3-fpm
-systemctl restart zabbix-server zabbix-agent nginx php8.3-fpm
+PHP_VERSION=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+systemctl enable  zabbix-server zabbix-agent nginx "php${PHP_VERSION}-fpm"
+systemctl restart zabbix-server zabbix-agent nginx "php${PHP_VERSION}-fpm"
 ```
 
 ### Step 10 — Verify
 
 ```bash
-for svc in zabbix-server zabbix-agent nginx php8.3-fpm; do
+for svc in zabbix-server zabbix-agent nginx "php${PHP_VERSION}-fpm"; do
   systemctl is-active --quiet "$svc" && echo "[OK] $svc" || echo "[!!] $svc FAILED"
 done
 

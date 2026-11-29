@@ -1,4 +1,4 @@
-# Zabbix 7.0 LTS — Scheduled Task Alerting (Zabbix Sender)
+# Zabbix (latest LTS) — Scheduled Task Alerting (Zabbix Sender)
 
 **Pattern:** Dead man's switch — each task reports START → SUCCESS or FAILURE  
 **Transport:** `zabbix_sender` → Zabbix Trapper item → Trigger → Alert  

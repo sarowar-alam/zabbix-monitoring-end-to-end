@@ -1,10 +1,15 @@
-# Zabbix 7.0 LTS — Proxy
+# Zabbix (latest LTS) — Proxy
 
-**Instance:** `zabbix-proxy` · t3.small · Ubuntu 24.04 · Private subnet  
+**Instance:** `zabbix-proxy` · t3.small · latest Ubuntu LTS · Private subnet  
 **Database:** SQLite3 (local buffer — no separate DB server needed)  
 **Mode:** Active (ProxyMode=0) — proxy dials OUT to server on TCP 10051  
 **Encryption:** PSK (pre-shared key) between proxy and server  
 **Also monitored as:** A host in Zabbix UI (server polls proxy agent on TCP 10050)
+
+> The install script auto-detects the latest Zabbix LTS and your Ubuntu version at install
+> time, then pins to that version. The manual steps below show Zabbix 7.0 / Ubuntu 24.04 as a
+> concrete example only; substitute the versions reported by `/etc/os-release` and
+> https://repo.zabbix.com/zabbix/ instead.
 
 ---
 

@@ -1,8 +1,13 @@
-# Zabbix 7.0 LTS — Linux Agent (via Proxy)
+# Zabbix (latest LTS) — Linux Agent (via Proxy)
 
-**Instance:** `linux-agent-proxy` · t3.micro · Ubuntu 24.04 · Private subnet  
+**Instance:** `linux-agent-proxy` · t3.micro · latest Ubuntu LTS · Private subnet  
 **Monitored by:** `ZabbixProxy01` — proxy polls this agent on TCP 10050 (passive mode)  
 **Reports to:** Proxy → Server (data flows: agent → proxy → server)
+
+> The install script auto-detects the latest Zabbix LTS and your Ubuntu version at install
+> time, then pins to that version. The manual steps below show Zabbix 7.0 / Ubuntu 24.04 as a
+> concrete example only; substitute the versions reported by `/etc/os-release` and
+> https://repo.zabbix.com/zabbix/ instead.
 
 ---
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# Zabbix 7.0 LTS Server Installation — Ubuntu 24.04
+# Zabbix Server Installation — latest Ubuntu LTS
 # =============================================================================
 # Run as root (or with sudo) on the zabbix-server EC2 instance.
 #
@@ -14,7 +14,8 @@
 #   1. Updates system packages
 #   2. Installs & configures PostgreSQL 16
 #   3. Creates zabbix DB user + database
-#   4. Adds Zabbix 7.0 apt repository
+#   4. Detects latest Zabbix LTS and adds its apt repository (fresh installs only;
+#      re-running on an already-configured host keeps the existing pinned version)
 #   5. Installs zabbix-server-pgsql, frontend, nginx, agent, sender
 #   6. Imports initial DB schema (idempotent)
 #   7. Configures /etc/zabbix/zabbix_server.conf
@@ -33,11 +34,17 @@ fi
 
 # ── Arguments ─────────────────────────────────────────────────────────────────
 DB_PASSWORD="${1:?ERROR: DB password is required. Usage: sudo bash $0 <DB_PASSWORD>}"
-ZABBIX_VERSION="7.0"
-ZABBIX_REPO_DEB="https://repo.zabbix.com/zabbix/${ZABBIX_VERSION}/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_${ZABBIX_VERSION}+ubuntu24.04_all.deb"
+
+# ── OS Detection (Ubuntu only, any version — no fixed whitelist) ──────────────
+source /etc/os-release
+if [[ "${ID}" != "ubuntu" ]]; then
+  echo "ERROR: This script only supports Ubuntu (detected: ${ID:-unknown})." >&2
+  exit 1
+fi
+UBUNTU_VERSION="${VERSION_ID}"
 
 echo "============================================================"
-echo "  Zabbix ${ZABBIX_VERSION} Server Installation on Ubuntu 24.04"
+echo "  Zabbix Server Installation — Ubuntu ${UBUNTU_VERSION}"
 echo "============================================================"
 
 # ── 1. System Update ──────────────────────────────────────────────────────────
@@ -82,16 +89,43 @@ else
 fi
 
 # ── 4. Add Zabbix Repository ──────────────────────────────────────────────────
-echo "--> [4/9] Adding Zabbix ${ZABBIX_VERSION} repository..."
+echo "--> [4/9] Adding Zabbix repository..."
 
-if ! dpkg -l zabbix-release &>/dev/null; then
+if dpkg -l zabbix-release &>/dev/null || [ -f /etc/apt/sources.list.d/zabbix.list ] || [ -f /etc/apt/sources.list.d/zabbix.sources ]; then
+  echo "    Zabbix repository already configured — keeping existing pinned version."
+  apt-get update -y -q
+else
+  echo "    Detecting latest Zabbix LTS version..."
+  ZABBIX_VERSION=$(curl -fsSL https://repo.zabbix.com/zabbix/ \
+    | grep -oE 'href="[0-9]+\.[0-9]+/"' \
+    | grep -oE '[0-9]+\.[0-9]+' \
+    | awk -F. '$2 == 0 { print }' \
+    | sort -t. -k1,1n \
+    | tail -1 || true)
+  if [[ -z "${ZABBIX_VERSION}" ]]; then
+    echo "ERROR: Could not detect latest Zabbix LTS version from repo.zabbix.com" >&2
+    exit 1
+  fi
+  echo "    Latest Zabbix LTS detected: ${ZABBIX_VERSION}"
+
+  # Zabbix moved the zabbix-release package under /release/ starting with 8.0; try new layout first.
+  ZABBIX_REPO_DEB_NEW="https://repo.zabbix.com/zabbix/${ZABBIX_VERSION}/release/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_${ZABBIX_VERSION}+ubuntu${UBUNTU_VERSION}_all.deb"
+  ZABBIX_REPO_DEB_LEGACY="https://repo.zabbix.com/zabbix/${ZABBIX_VERSION}/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_${ZABBIX_VERSION}+ubuntu${UBUNTU_VERSION}_all.deb"
+
+  if wget --spider -q "${ZABBIX_REPO_DEB_NEW}"; then
+    ZABBIX_REPO_DEB="${ZABBIX_REPO_DEB_NEW}"
+  elif wget --spider -q "${ZABBIX_REPO_DEB_LEGACY}"; then
+    ZABBIX_REPO_DEB="${ZABBIX_REPO_DEB_LEGACY}"
+  else
+    echo "ERROR: No Zabbix ${ZABBIX_VERSION} package found for Ubuntu ${UBUNTU_VERSION} (checked both repo layouts)." >&2
+    exit 1
+  fi
+
   wget -q "${ZABBIX_REPO_DEB}" -O /tmp/zabbix-release.deb
   dpkg -i /tmp/zabbix-release.deb
   apt-get update -y -q
   rm -f /tmp/zabbix-release.deb
-  echo "    Repository added."
-else
-  echo "    Repository already installed — skipping."
+  echo "    Repository added (Zabbix ${ZABBIX_VERSION})."
 fi
 
 # ── 5. Install Zabbix Packages ────────────────────────────────────────────────
@@ -99,18 +133,28 @@ echo "--> [5/9] Installing Zabbix server, frontend, agent, and sender..."
 apt-get install -y -q \
   zabbix-server-pgsql \
   zabbix-frontend-php \
-  php8.3-pgsql \
+  php-pgsql \
   zabbix-nginx-conf \
   zabbix-sql-scripts \
   zabbix-agent \
   zabbix-sender
+
+# Ubuntu's default PHP version varies by release — detect it instead of hardcoding.
+PHP_VERSION=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+echo "    Detected PHP ${PHP_VERSION}."
 
 # ── 6. Import Initial Database Schema ─────────────────────────────────────────
 echo "--> [6/9] Importing Zabbix database schema (skipped if already done)..."
 
 SCHEMA_CHECK=$(sudo -u zabbix psql zabbix -tAc "SELECT count(*) FROM information_schema.tables WHERE table_name='hosts'" 2>/dev/null || echo "0")
 if [[ "$SCHEMA_CHECK" == "0" ]]; then
-  zcat /usr/share/zabbix-sql-scripts/postgresql/server.sql.gz | sudo -u zabbix psql zabbix
+  # Schema path moved between Zabbix versions (e.g. 7.0 vs 8.0) — resolve it dynamically.
+  SCHEMA_PATH=$(dpkg -L zabbix-sql-scripts 2>/dev/null | grep -m1 'postgresql/server\.sql\.gz' || true)
+  if [[ -z "${SCHEMA_PATH}" ]]; then
+    echo "ERROR: Could not locate postgresql/server.sql.gz from the zabbix-sql-scripts package." >&2
+    exit 1
+  fi
+  zcat "${SCHEMA_PATH}" | sudo -u zabbix psql zabbix
   echo "    Schema imported successfully."
 else
   echo "    Schema already imported — skipping."
@@ -143,6 +187,10 @@ sed -i -E "s|^[[:space:]]*#[[:space:]]*(server_name[[:space:]]+).*;|\tserver_nam
 
 echo "    Nginx configured on port 8080 — server_name: ${PRIVATE_IP}"
 
+# Ensure the PHP-FPM socket path matches the detected PHP version (package default
+# may not match if Ubuntu's default PHP version differs from what zabbix-nginx-conf assumed).
+sed -i -E "s|(unix:/var/run/php/php)[0-9]+\.[0-9]+(-fpm\.sock)|\1${PHP_VERSION}\2|" "${NGINX_CONF}"
+
 # Disable the default nginx site to avoid port conflicts
 if [ -f /etc/nginx/sites-enabled/default ]; then
   rm -f /etc/nginx/sites-enabled/default
@@ -151,15 +199,15 @@ fi
 
 # ── 9. Enable and Start Services ──────────────────────────────────────────────
 echo "--> [9/9] Enabling and starting services..."
-systemctl enable  zabbix-server zabbix-agent nginx php8.3-fpm
-systemctl restart zabbix-server zabbix-agent nginx php8.3-fpm
+systemctl enable  zabbix-server zabbix-agent nginx "php${PHP_VERSION}-fpm"
+systemctl restart zabbix-server zabbix-agent nginx "php${PHP_VERSION}-fpm"
 
 # ── Status Report ─────────────────────────────────────────────────────────────
 echo ""
 echo "============================================================"
 echo "  Installation Complete!"
 echo "============================================================"
-for svc in zabbix-server zabbix-agent nginx php8.3-fpm; do
+for svc in zabbix-server zabbix-agent nginx "php${PHP_VERSION}-fpm"; do
   if systemctl is-active --quiet "${svc}"; then
     echo "  [OK] ${svc} — running"
   else

@@ -1,9 +1,10 @@
 # Zabbix Monitoring End-to-End
 
-> **Zabbix 7.0 LTS** — Production-ready infrastructure monitoring stack on **AWS ap-south-1**.
+> **Zabbix (latest LTS)** — Production-ready infrastructure monitoring stack on **AWS ap-south-1**.
 > Covers server, proxy, Linux agents (two topologies), Windows agent, and scheduled task
 > lifecycle alerting via Zabbix Sender. Fully automated from zero to running with a single
-> PowerShell script.
+> PowerShell script. Install scripts auto-detect the latest Zabbix LTS and Ubuntu LTS at
+> install time and pin to that version (no silent major-version upgrades on re-run).
 
 ---
 
@@ -42,7 +43,7 @@ no Ansible, no bastion host, and no SSH key pairs are required.
 
 **What it delivers:**
 
-- A Zabbix 7.0 LTS server accessible via browser on port `8080`
+- A Zabbix (latest LTS) server accessible via browser on port `8080`
 - A Zabbix Proxy that buffers and forwards metrics from private-subnet agents
 - Two Linux monitoring topologies side-by-side: **via proxy** and **direct to server**
 - A Windows Server 2022 agent monitored through the proxy
@@ -110,11 +111,11 @@ Your Windows 11 Laptop
 
 | Layer | Technology | Version / Detail |
 |-------|-----------|-----------------|
-| Monitoring platform | Zabbix Server | 7.0 LTS |
-| Monitoring proxy | Zabbix Proxy | 7.0 LTS, active mode |
-| Monitoring agents | Zabbix Agent | 7.0 LTS (Linux); 7.0.9 MSI (Windows) |
+| Monitoring platform | Zabbix Server | latest LTS (auto-detected at install) |
+| Monitoring proxy | Zabbix Proxy | latest LTS, active mode |
+| Monitoring agents | Zabbix Agent | latest LTS (Linux); 7.0.9 MSI (Windows) |
 | Metric push | Zabbix Sender | Bundled with `zabbix-sender` package |
-| Server OS | Ubuntu 24.04 LTS | All Linux EC2 instances |
+| Server OS | latest Ubuntu LTS | All Linux EC2 instances (auto-detected AMI) |
 | Agent OS (Windows) | Windows Server 2022 | `windows-agent-01` |
 | Server database | PostgreSQL 16 | Installed via `apt` on Zabbix server |
 | Proxy database | SQLite3 | Local file at `/var/lib/zabbix/zabbix_proxy.db` |
@@ -178,10 +179,10 @@ All resources are created and tagged with `Project=zabbix-monitoring`.
 
 | Name tag | Instance type | OS | Subnet | Public IP |
 |----------|-------------|-----|--------|-----------|
-| `zabbix-server` | t3.medium | Ubuntu 24.04 | Public (`10.0.1.0/24`) | Elastic IP |
-| `zabbix-proxy` | t3.small | Ubuntu 24.04 | Private (`10.0.2.0/24`) | None (SSM via NAT) |
-| `linux-agent-proxy` | t3.micro | Ubuntu 24.04 | Private (`10.0.2.0/24`) | None |
-| `linux-agent-direct` | t3.micro | Ubuntu 24.04 | Private (`10.0.2.0/24`) | None |
+| `zabbix-server` | t3.medium | latest Ubuntu LTS | Public (`10.0.1.0/24`) | Elastic IP |
+| `zabbix-proxy` | t3.small | latest Ubuntu LTS | Private (`10.0.2.0/24`) | None (SSM via NAT) |
+| `linux-agent-proxy` | t3.micro | latest Ubuntu LTS | Private (`10.0.2.0/24`) | None |
+| `linux-agent-direct` | t3.micro | latest Ubuntu LTS | Private (`10.0.2.0/24`) | None |
 | `windows-agent-01` | t3.medium | Windows Server 2022 | Private (`10.0.2.0/24`) | None |
 
 ### Security Groups
@@ -212,7 +213,7 @@ Provisioning flow (run once from your laptop):
     ├── Creates VPC, subnets, IGW, EIPs, NAT Gateway, route tables
     ├── Creates IAM role ZabbixSSMRole + instance profile ZabbixSSMProfile
     ├── Creates 5 security groups with scoped ingress rules
-    ├── Fetches latest Ubuntu 24.04 + Windows Server 2022 AMI IDs from SSM Parameter Store
+    ├── Fetches latest Ubuntu LTS + Windows Server 2022 AMI IDs from SSM Parameter Store
     ├── Launches 5 EC2 instances with SSM user data (confirmed on all, including Windows)
     ├── Waits for all instances to pass status checks
     ├── Associates Elastic IP with zabbix-server

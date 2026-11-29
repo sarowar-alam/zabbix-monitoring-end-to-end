@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# Zabbix 7.0 LTS Proxy Installation — Ubuntu 24.04
+# Zabbix Proxy Installation — latest Ubuntu LTS
 # =============================================================================
 # Run as root on the zabbix-proxy EC2 instance (private subnet).
 #
@@ -15,6 +15,8 @@
 #   - ProxyMode=0 (active) — proxy connects OUT to the server on port 10051
 #   - Server must be running and the proxy must be registered in the Zabbix UI
 #     BEFORE starting this service (or immediately after — proxy will retry)
+#   - Detects the latest Zabbix LTS on fresh installs only; re-running on an
+#     already-configured host keeps the existing pinned version (no silent upgrade)
 # =============================================================================
 
 set -euo pipefail
@@ -26,11 +28,17 @@ fi
 
 SERVER_IP="${1:?ERROR: Zabbix server private IP required. Usage: sudo bash $0 <SERVER_PRIVATE_IP>}"
 PROXY_HOSTNAME="ZabbixProxy01"
-ZABBIX_VERSION="7.0"
-ZABBIX_REPO_DEB="https://repo.zabbix.com/zabbix/${ZABBIX_VERSION}/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_${ZABBIX_VERSION}+ubuntu24.04_all.deb"
+
+# ── OS Detection (Ubuntu only, any version — no fixed whitelist) ──────────────
+source /etc/os-release
+if [[ "${ID}" != "ubuntu" ]]; then
+  echo "ERROR: This script only supports Ubuntu (detected: ${ID:-unknown})." >&2
+  exit 1
+fi
+UBUNTU_VERSION="${VERSION_ID}"
 
 echo "============================================================"
-echo "  Zabbix ${ZABBIX_VERSION} Proxy Installation"
+echo "  Zabbix Proxy Installation — Ubuntu ${UBUNTU_VERSION}"
 echo "  Server IP : ${SERVER_IP}"
 echo "  Hostname  : ${PROXY_HOSTNAME}"
 echo "============================================================"
@@ -42,15 +50,43 @@ apt-get update -y -q
 apt-get upgrade -y -q
 
 # ── 2. Add Zabbix Repository ──────────────────────────────────────────────────
-echo "--> [2/5] Adding Zabbix ${ZABBIX_VERSION} repository..."
-if ! dpkg -l zabbix-release &>/dev/null; then
+echo "--> [2/5] Adding Zabbix repository..."
+
+if dpkg -l zabbix-release &>/dev/null || [ -f /etc/apt/sources.list.d/zabbix.list ] || [ -f /etc/apt/sources.list.d/zabbix.sources ]; then
+  echo "    Zabbix repository already configured — keeping existing pinned version."
+  apt-get update -y -q
+else
+  echo "    Detecting latest Zabbix LTS version..."
+  ZABBIX_VERSION=$(curl -fsSL https://repo.zabbix.com/zabbix/ \
+    | grep -oE 'href="[0-9]+\.[0-9]+/"' \
+    | grep -oE '[0-9]+\.[0-9]+' \
+    | awk -F. '$2 == 0 { print }' \
+    | sort -t. -k1,1n \
+    | tail -1 || true)
+  if [[ -z "${ZABBIX_VERSION}" ]]; then
+    echo "ERROR: Could not detect latest Zabbix LTS version from repo.zabbix.com" >&2
+    exit 1
+  fi
+  echo "    Latest Zabbix LTS detected: ${ZABBIX_VERSION}"
+
+  # Zabbix moved the zabbix-release package under /release/ starting with 8.0; try new layout first.
+  ZABBIX_REPO_DEB_NEW="https://repo.zabbix.com/zabbix/${ZABBIX_VERSION}/release/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_${ZABBIX_VERSION}+ubuntu${UBUNTU_VERSION}_all.deb"
+  ZABBIX_REPO_DEB_LEGACY="https://repo.zabbix.com/zabbix/${ZABBIX_VERSION}/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_${ZABBIX_VERSION}+ubuntu${UBUNTU_VERSION}_all.deb"
+
+  if wget --spider -q "${ZABBIX_REPO_DEB_NEW}"; then
+    ZABBIX_REPO_DEB="${ZABBIX_REPO_DEB_NEW}"
+  elif wget --spider -q "${ZABBIX_REPO_DEB_LEGACY}"; then
+    ZABBIX_REPO_DEB="${ZABBIX_REPO_DEB_LEGACY}"
+  else
+    echo "ERROR: No Zabbix ${ZABBIX_VERSION} package found for Ubuntu ${UBUNTU_VERSION} (checked both repo layouts)." >&2
+    exit 1
+  fi
+
   wget -q "${ZABBIX_REPO_DEB}" -O /tmp/zabbix-release.deb
   dpkg -i /tmp/zabbix-release.deb
   apt-get update -y -q
   rm -f /tmp/zabbix-release.deb
-  echo "    Repository added."
-else
-  echo "    Repository already installed — skipping."
+  echo "    Repository added (Zabbix ${ZABBIX_VERSION})."
 fi
 
 # ── 3. Install Zabbix Proxy (SQLite3) ─────────────────────────────────────────

@@ -58,7 +58,7 @@ no Ansible, no bastion host, and no SSH key pairs are required.
 
 ```
 Your Windows 11 Laptop
-  └── show-infra.ps1 (PowerShell + AWS CLI, profile: sarowar-ostad)
+  └── show-infra.ps1 (PowerShell + AWS CLI, profile: sarowar-own)
         │
         ▼  AWS ap-south-1 (Mumbai)
 ┌─────────────────────────────────────────────────────────────────┐
@@ -328,16 +328,16 @@ Both files are created automatically by the install scripts.
 
 ### AWS profile
 
-Configure the `sarowar-ostad` named profile before running any scripts:
+Configure the `sarowar-own` named profile before running any scripts:
 
 ```powershell
-aws configure --profile sarowar-ostad
+aws configure --profile sarowar-own
 # Enter: Access Key ID, Secret Access Key, default region: ap-south-1, output: json
 ```
 
 Verify:
 ```powershell
-aws sts get-caller-identity --profile sarowar-ostad
+aws sts get-caller-identity --profile sarowar-own
 ```
 
 ### PowerShell execution policy
@@ -348,7 +348,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 
 ### AWS account permissions required
 
-The IAM user/role behind `sarowar-ostad` needs permissions to manage:
+The IAM user/role behind `sarowar-own` needs permissions to manage:
 `ec2`, `iam`, `ssm` (Parameter Store read + Session Manager), `sts`
 
 ---
@@ -375,7 +375,7 @@ When complete, `infra-state.json` is written. Read it to get instance IDs and pr
 ```powershell
 aws ssm start-session `
     --target <instance-id> `
-    --profile sarowar-ostad `
+    --profile sarowar-own `
     --region ap-south-1
 ```
 
@@ -681,7 +681,7 @@ Common causes:
 
 ```powershell
 aws ssm describe-instance-information `
-    --profile sarowar-ostad --region ap-south-1 `
+    --profile sarowar-own --region ap-south-1 `
     --query "InstanceInformationList[?InstanceId=='i-XXXXX']"
 ```
 

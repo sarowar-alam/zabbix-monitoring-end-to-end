@@ -16,7 +16,7 @@
 ```bash
 # 1. SSM into the server
 aws ssm start-session --target <zabbix-server-instance-id> \
-    --profile sarowar-ostad --region ap-south-1
+    --profile sarowar-own --region ap-south-1
 
 # 2. Clone repo and run
 sudo -s

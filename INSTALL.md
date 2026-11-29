@@ -40,7 +40,7 @@
 
 Verify AWS profile is configured:
 ```powershell
-aws sts get-caller-identity --profile sarowar-ostad
+aws sts get-caller-identity --profile sarowar-own
 ```
 Expected: returns your Account ID and ARN.
 
@@ -55,7 +55,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 
 ```
 Your Laptop (Windows 11)
-       │  aws --profile sarowar-ostad --region ap-south-1
+       │  aws --profile sarowar-own --region ap-south-1
        │  show-infra.ps1 --create
        ▼
 ┌──────────────────────────────────────────────────────────────────┐
@@ -195,7 +195,7 @@ If you prefer manual creation, perform these steps in order:
 # From your laptop, after instances are running
 aws ssm start-session `
     --target <zabbix-server-instance-id> `
-    --profile sarowar-ostad `
+    --profile sarowar-own `
     --region ap-south-1
 ```
 You should get a shell prompt. Type `exit` to close.
@@ -210,7 +210,7 @@ You should get a shell prompt. Type `exit` to close.
 # Get the instance ID from infra-state.json or --status
 aws ssm start-session `
     --target i-XXXXXXXXXXXXXXXXX `
-    --profile sarowar-ostad `
+    --profile sarowar-own `
     --region ap-south-1
 ```
 
@@ -313,7 +313,7 @@ Step through the 7-step wizard:
 ### 5.1 Access the proxy
 
 ```powershell
-aws ssm start-session --target i-PROXY_INSTANCE_ID --profile sarowar-ostad --region ap-south-1
+aws ssm start-session --target i-PROXY_INSTANCE_ID --profile sarowar-own --region ap-south-1
 ```
 
 ### 5.2 Automated install
@@ -372,7 +372,7 @@ systemctl enable zabbix-proxy && systemctl restart zabbix-proxy
 ### 6.1 Access the instance
 
 ```powershell
-aws ssm start-session --target i-LINUX_PROXY_AGENT_ID --profile sarowar-ostad --region ap-south-1
+aws ssm start-session --target i-LINUX_PROXY_AGENT_ID --profile sarowar-own --region ap-south-1
 ```
 
 ### 6.2 Automated install
@@ -442,7 +442,7 @@ chmod +x /opt/zabbix/task-linux.sh
 ### 7.1 Access the instance
 
 ```powershell
-aws ssm start-session --target i-LINUX_DIRECT_AGENT_ID --profile sarowar-ostad --region ap-south-1
+aws ssm start-session --target i-LINUX_DIRECT_AGENT_ID --profile sarowar-own --region ap-south-1
 ```
 
 ### 7.2 Automated install
@@ -493,7 +493,7 @@ aws ssm send-command `
     --instance-ids i-WINDOWS_AGENT_ID `
     --document-name "AWS-RunPowerShellScript" `
     --parameters "commands=['Get-Date']" `
-    --profile sarowar-ostad `
+    --profile sarowar-own `
     --region ap-south-1
 ```
 
@@ -502,7 +502,7 @@ In the AWS Console → Systems Manager → Fleet Manager → select the Windows 
 
 **Option C — SSM Session Manager (PowerShell):**
 ```powershell
-aws ssm start-session --target i-WINDOWS_AGENT_ID --profile sarowar-ostad --region ap-south-1
+aws ssm start-session --target i-WINDOWS_AGENT_ID --profile sarowar-own --region ap-south-1
 ```
 
 ### 8.2 Automated install
@@ -825,7 +825,7 @@ zabbix_sender -z 10.0.2.x -p 10051 -s linux-agent-proxy -k scheduled.task.status
 ```powershell
 # Verify instance is running and SSM agent is active
 aws ssm describe-instance-information `
-    --profile sarowar-ostad `
+    --profile sarowar-own `
     --region ap-south-1 `
     --query "InstanceInformationList[?InstanceId=='i-XXXXX']"
 

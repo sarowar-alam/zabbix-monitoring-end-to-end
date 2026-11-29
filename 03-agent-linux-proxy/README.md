@@ -15,7 +15,7 @@
 
 ```bash
 aws ssm start-session --target <linux-agent-proxy-instance-id> \
-    --profile sarowar-ostad --region ap-south-1
+    --profile sarowar-own --region ap-south-1
 
 sudo -s
 git clone https://github.com/sarowar-alam/zabbix-monitoring-end-to-end.git

@@ -21,7 +21,7 @@
     via the AWS SSM public parameter store — no hardcoded version, self-updating over time.
 
     SSM Agent is confirmed on ALL instances via EC2 user data (including Windows).
-    Key pair: sarowar-ostad-mumbai (ap-south-1) — for emergency SSH/RDP if SSM unavailable.
+    Key pair: sarowar-own (ap-south-1) — for emergency SSH/RDP if SSM unavailable.
 
 .EXAMPLE
     .\show-infra.ps1               # same as --create
@@ -47,13 +47,13 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 # ─── Configuration ────────────────────────────────────────────────────────────
-$AWS_PROFILE  = "sarowar-ostad"
+$AWS_PROFILE  = "sarowar-own"
 $AWS_REGION   = "ap-south-1"
 $AZ           = "ap-south-1a"
 $STATE_FILE   = Join-Path $PSScriptRoot "infra-state.json"
 $ROLE_NAME    = "ZabbixSSMRole"
 $INST_PROF    = "ZabbixSSMProfile"
-$KEY_NAME     = "sarowar-ostad-mumbai"
+$KEY_NAME     = "sarowar-own"
 
 # ─── AWS CLI Wrappers ────────────────────────────────────────────────────────
 # These functions use $args (automatic variable) so they accept any positional args.

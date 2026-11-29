@@ -11,7 +11,7 @@
 ```powershell
 # SSM session to the Windows instance
 aws ssm start-session --target <windows-agent-instance-id> `
-    --profile sarowar-ostad --region ap-south-1
+    --profile sarowar-own --region ap-south-1
 
 # Inside the PowerShell session, run as SYSTEM (already elevated via SSM)
 .\05-agent-windows\install-agent-windows.ps1 -ProxyIp '10.0.2.x'
